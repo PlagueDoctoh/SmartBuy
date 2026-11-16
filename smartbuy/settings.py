@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+from psycopg2.extensions import ISOLATION_LEVEL_READ_COMMITTED
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -76,8 +77,15 @@ WSGI_APPLICATION = 'smartbuy.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'smartbuy_db',
+        'USER': 'postgres',
+        'PASSWORD': '2535',
+        'HOST': '127.0.0.1',
+        'PORT': '5432',
+        'OPTIONS': {
+            'isolation_level': ISOLATION_LEVEL_READ_COMMITTED,
+        },
     }
 }
 
