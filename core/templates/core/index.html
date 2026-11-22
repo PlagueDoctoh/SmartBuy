@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>SmartBuy — Веб-приложение и каталог</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<nav class="navbar navbar-dark bg-dark mb-4">
+    <div class="container">
+        <span class="navbar-brand mb-0 h1">🛒 SmartBuy — Система заказов и рекомендаций</span>
+        <div>
+            <a href="/api/" class="btn btn-outline-info btn-sm me-2">REST API</a>
+            <a href="/api/analytics/" class="btn btn-outline-warning btn-sm me-2">Аналитика (Repeatable Read)</a>
+            <a href="/admin/" class="btn btn-outline-light btn-sm">Админ-панель</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="row mb-4">
+        <!-- Форма добавления товара -->
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">Добавить товар в каталог</div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="create_product">
+                        <div class="mb-2">
+                            <label class="form-label">Наименование товара</label>
+                            <input type="text" name="name" class="form-control" required>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col">
+                                <label class="form-label">Категория (из словаря)</label>
+                                <select name="category_id" class="form-select" required>
+                                    {% for cat in categories %}
+                                        <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col">
+                                <label class="form-label">Бренд (из словаря)</label>
+                                <select name="brand_id" class="form-select" required>
+                                    {% for b in brands %}
+                                        <option value="{{ b.id }}">{{ b.name }} ({{ b.country }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col">
+                                <label class="form-label">Цена (₽)</label>
+                                <input type="number" step="0.01" name="price" class="form-control" required>
+                            </div>
+                            <div class="col">
+                                <label class="form-label">Остаток</label>
+                                <input type="number" name="stock" value="15" class="form-control" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Сохранить товар</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Форма оформления заказа -->
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white">Оформить заказ (таблица orders)</div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="create_order">
+                        <div class="mb-2">
+                            <label class="form-label">Покупатель</label>
+                            <select name="user_id" class="form-select" required>
+                                {% for u in users %}
+                                    <option value="{{ u.id }}">{{ u.username }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col">
+                                <label class="form-label">Статус заказа</label>
+                                <select name="status_id" class="form-select" required>
+                                    {% for st in order_statuses %}
+                                        <option value="{{ st.id }}">{{ st.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col">
+                                <label class="form-label">Статус оплаты</label>
+                                <select name="payment_status_id" class="form-select" required>
+                                    {% for pst in payment_statuses %}
+                                        <option value="{{ pst.id }}">{{ pst.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-4">
+                                <label class="form-label">Сумма (₽)</label>
+                                <input type="number" step="0.01" name="total_price" class="form-control" required>
+                            </div>
+                            <div class="col-8">
+                                <label class="form-label">Адрес доставки</label>
+                                <input type="text" name="delivery_address" class="form-control" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-success w-100">Создать заказ</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Таблица товаров -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header fw-bold">Каталог товаров (связанные таблицы выводятся текстом)</div>
+        <div class="card-body p-0">
+            <table class="table table-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>Наименование</th>
+                        <th>Категория</th>
+                        <th>Бренд</th>
+                        <th>Цена</th>
+                        <th>На складе</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in products %}
+                    <tr>
+                        <td>{{ p.name }}</td>
+                        <td><span class="badge bg-secondary">{{ p.category.name }}</span></td>
+                        <td>{{ p.brand.name }} ({{ p.brand.country }})</td>
+                        <td>{{ p.price }} ₽</td>
+                        <td>{{ p.stock }} шт.</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted">Товаров пока нет. Добавьте категории и бренды в админ-панели.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Таблица заказов (orders) -->
+    <div class="card shadow-sm mb-5">
+        <div class="card-header fw-bold">Оперативная таблица заказов (orders)</div>
+        <div class="card-body p-0">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Номер заказа</th>
+                        <th>Покупатель</th>
+                        <th>Статус заказа</th>
+                        <th>Статус оплаты</th>
+                        <th>Итоговая сумма</th>
+                        <th>Адрес доставки</th>
+                        <th>Дата оформления</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for o in orders %}
+                    <tr>
+                        <td>#{{ o.id }}</td>
+                        <td>{{ o.user.username }}</td>
+                        <td><span class="badge bg-info text-dark">{{ o.status.name }}</span></td>
+                        <td><span class="badge bg-success">{{ o.payment_status.name }}</span></td>
+                        <td>{{ o.total_price }} ₽</td>
+                        <td>{{ o.delivery_address }}</td>
+                        <td>{{ o.created_at|date:"d.m.Y H:i" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="text-center text-muted">Заказов пока нет.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>
