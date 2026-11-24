@@ -5,6 +5,10 @@ from django.contrib.auth.models import User
 from rest_framework import viewsets
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from decimal import Decimal
+from .models import Cart, CartItem
 
 from .models import (
     Category, Brand, Product, OrderStatus, PaymentStatus,
@@ -90,7 +94,15 @@ class AnalyticsRepeatableReadAPIView(APIView):
 # --- 3. Веб-интерфейс для обычного пользователя (MVC View) ---
 
 def dashboard_view(request):
-    """Главная страница веб-приложения SmartBuy с просмотром и созданием записей."""
+    # Определяем активного пользователя (выбранного в селекторе или первого доступного для демо-режима)
+    selected_user_id = request.GET.get("user_id") or request.POST.get("user_id")
+    users = User.objects.all().order_by("id")
+    active_user = users.filter(id=selected_user_id).first() if selected_user_id else users.first()
+
+    cart = None
+    if active_user:
+        cart, _ = Cart.objects.get_or_create(user=active_user)
+
     if request.method == "POST":
         action = request.POST.get("action")
 
@@ -103,27 +115,92 @@ def dashboard_view(request):
                 stock=request.POST.get("stock", 10),
                 description=request.POST.get("description", ""),
             )
-            return redirect("dashboard")
+            messages.success(request, "Товар успешно добавлен в каталог.")
+            return redirect(f"/?user_id={active_user.id}" if active_user else "dashboard")
 
-        elif action == "create_order":
+        elif action == "user_action" and active_user:
+            product = get_object_or_404(Product, id=request.POST.get("product_id"))
+            interaction_type = request.POST.get("interaction_type")
+            rating_val = request.POST.get("rating")
+
             with transaction.atomic():
-                Order.objects.create(
-                    user_id=request.POST.get("user_id"),
-                    status_id=request.POST.get("status_id"),
-                    payment_status_id=request.POST.get("payment_status_id"),
-                    total_price=request.POST.get("total_price"),
-                    delivery_address=request.POST.get("delivery_address"),
+                # Фиксируем действие в таблице user_interactions
+                UserInteraction.objects.create(
+                    user=active_user,
+                    product=product,
+                    interaction_type=interaction_type,
+                    rating=int(rating_val) if interaction_type == "rating" and rating_val else None,
                 )
-            return redirect("dashboard")
+
+                # Если нажата кнопка «В корзину» — добавляем или увеличиваем позицию в корзине
+                if interaction_type == "cart" and cart:
+                    item, created = CartItem.objects.get_or_create(
+                        cart=cart, product=product, defaults={"quantity": 1}
+                    )
+                    if not created:
+                        item.quantity += 1
+                        item.save()
+
+            messages.success(request, f"Действие «{dict(UserInteraction.INTERACTION_TYPES).get(interaction_type)}» сохранено для {product.name}.")
+            return redirect(f"/?user_id={active_user.id}")
+
+        elif action == "checkout_cart" and active_user and cart:
+            cart_items = list(cart.items.select_related("product").all())
+            if not cart_items:
+                messages.warning(request, "Корзина пуста — сначала добавьте товары.")
+                return redirect(f"/?user_id={active_user.id}")
+
+            default_order_status = OrderStatus.objects.first()
+            default_payment_status = PaymentStatus.objects.first()
+            if not default_order_status or not default_payment_status:
+                messages.error(request, "Сначала заполните словари статусов (выполните python manage.py seed_data).")
+                return redirect(f"/?user_id={active_user.id}")
+
+            delivery_address = request.POST.get("delivery_address") or f"Адрес покупателя {active_user.username}"
+
+            with transaction.atomic():
+                total_sum = Decimal("0.00")
+                for c_item in cart_items:
+                    # Построчная блокировка строки товара при списании остатка
+                    locked_product = Product.objects.select_for_update().get(id=c_item.product.id)
+                    qty = min(c_item.quantity, max(locked_product.stock, 1))
+                    if locked_product.stock >= qty:
+                        locked_product.stock -= qty
+                        locked_product.save()
+                    total_sum += locked_product.price * qty
+
+                Order.objects.create(
+                    user=active_user,
+                    status=default_order_status,
+                    payment_status=default_payment_status,
+                    total_price=total_sum,
+                    delivery_address=delivery_address,
+                )
+                cart.items.all().delete()
+
+            messages.success(request, f"Заказ оформлен на сумму {total_sum} ₽! Корзина очищена.")
+            return redirect(f"/?user_id={active_user.id}")
+
+    # Фильтрация каталога по категории и бренду
+    selected_category = request.GET.get("category", "")
+    selected_brand = request.GET.get("brand", "")
+
+    products_qs = Product.objects.select_related("category", "brand").order_by("id")
+    if selected_category:
+        products_qs = products_qs.filter(category_id=selected_category)
+    if selected_brand:
+        products_qs = products_qs.filter(brand_id=selected_brand)
 
     context = {
-        "products": Product.objects.select_related("category", "brand").all(),
+        "products": products_qs,
         "orders": Order.objects.select_related("user", "status", "payment_status").all().order_by("-created_at"),
-        "interactions": UserInteraction.objects.select_related("user", "product").all().order_by("-created_at")[:10],
+        "interactions": UserInteraction.objects.select_related("user", "product").all().order_by("-created_at")[:15],
+        "cart_items": cart.items.select_related("product", "product__category").all() if cart else [],
         "categories": Category.objects.all(),
         "brands": Brand.objects.all(),
-        "users": User.objects.all(),
-        "order_statuses": OrderStatus.objects.all(),
-        "payment_statuses": PaymentStatus.objects.all(),
+        "users": users,
+        "active_user": active_user,
+        "selected_category": selected_category,
+        "selected_brand": selected_brand,
     }
     return render(request, "core/index.html", context)
