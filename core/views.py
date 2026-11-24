@@ -51,6 +51,19 @@ class UserInteractionViewSet(viewsets.ModelViewSet):
     queryset = UserInteraction.objects.select_related("user", "product").all().order_by("-created_at")
     serializer_class = UserInteractionSerializer
 
+class OrderViewSet(viewsets.ModelViewSet):
+    queryset = Order.objects.select_related("user", "status", "payment_status").all().order_by("-created_at")
+    serializer_class = OrderSerializer
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        serializer.save()
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        # Явная построчная блокировка (row-level locking) строки заказа в PostgreSQL
+        Order.objects.select_for_update().get(pk=serializer.instance.pk)
+        serializer.save()
 
 # --- 2. REST API Аналитики и Рекомендаций с уровнем изоляции REPEATABLE READ ---
 
