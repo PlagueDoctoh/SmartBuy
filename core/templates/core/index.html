@@ -313,14 +313,13 @@
                             </div>
                         </div>
 
-                        <!-- Оценка товара -->
-                        <form method="post" class="d-flex align-items-center justify-content-between gap-2 mt-2 pt-2 border-top">
+                        <!-- Асинхронная оценка товара (POST /api/interactions/) -->
+                        <form method="post"
+                              class="async-rating-form d-flex align-items-center justify-content-between gap-2 mt-2 pt-2 border-top"
+                              data-product-name="{{ p.name }}"
+                              data-username="{% if active_user %}{{ active_user.username }}{% endif %}">
                             {% csrf_token %}
-                            <input type="hidden" name="action" value="user_action">
-                            {% if active_user %}<input type="hidden" name="user_id" value="{{ active_user.id }}">{% endif %}
-                            <input type="hidden" name="product_id" value="{{ p.id }}">
-                            <input type="hidden" name="interaction_type" value="rating">
-                            <span class="text-muted small">Оценка:</span>
+                            <span class="text-muted small rating-status">Оценка:</span>
                             <div class="d-flex gap-1">
                                 <select name="rating" class="form-select form-select-sm" style="width: 68px;">
                                     <option value="5">5 / 5</option>
@@ -332,6 +331,7 @@
                                 <button type="submit" class="btn btn-soft btn-sm">Оценить</button>
                             </div>
                         </form>
+
                     </div>
                 </div>
                 {% empty %}
@@ -385,6 +385,26 @@
             </div>
         </div>
     </div>
+
+    <!-- Блок асинхронной аналитики и рекомендаций (GET /api/analytics/) -->
+    <section class="panel p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h6 class="fw-bold mb-0">Персональные рекомендации и аналитика</h6>
+                <span class="text-muted small">Асинхронный запрос к REST API (<code id="isolationBadge">загрузка...</code>)</span>
+            </div>
+            <button type="button" id="refreshAnalyticsBtn" class="btn btn-soft btn-sm">
+                Обновить асинхронно
+            </button>
+        </div>
+
+        <div id="analyticsSummary" class="row g-3 mb-3">
+            <div class="col-12 text-muted small">Загрузка данных из PostgreSQL...</div>
+        </div>
+
+        <div class="small fw-semibold text-muted mb-2">Топ-5 рекомендуемых товаров по активности:</div>
+        <div id="recommendedList" class="row g-2"></div>
+    </section>
 
     <!-- Вкладки: Заказы и История взаимодействий -->
     <section class="panel overflow-hidden">
@@ -521,5 +541,121 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // 1. Асинхронное чтение аналитики и рекомендаций (GET /api/analytics/)
+    async function loadAnalyticsAsync() {
+        const badge = document.getElementById("isolationBadge");
+        const summaryBox = document.getElementById("analyticsSummary");
+        const recBox = document.getElementById("recommendedList");
+        const btn = document.getElementById("refreshAnalyticsBtn");
+
+        btn.disabled = true;
+        btn.textContent = "Загрузка...";
+
+        try {
+            const response = await fetch("/api/analytics/", {
+                method: "GET",
+                headers: { "Accept": "application/json" }
+            });
+            if (!response.ok) throw new Error("Ошибка HTTP: " + response.status);
+
+            const data = await response.json();
+            badge.textContent = data.isolation_level;
+
+            const s = data.orders_summary || {};
+            const totalOrders = s.total_orders ?? 0;
+            const avgCheck = Math.round(s.avg_check ?? 0).toLocaleString("ru-RU");
+            const totalRev = Math.round(s.total_revenue ?? 0).toLocaleString("ru-RU");
+
+            summaryBox.innerHTML = `
+                <div class="col-md-4">
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="text-muted small">Всего заказов</div>
+                        <div class="fs-5 fw-bold">${totalOrders}</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="text-muted small">Средний чек</div>
+                        <div class="fs-5 fw-bold">${avgCheck} ₽</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="text-muted small">Общая выручка</div>
+                        <div class="fs-5 fw-bold">${totalRev} ₽</div>
+                    </div>
+                </div>
+            `;
+
+            recBox.innerHTML = (data.recommended_products || []).map(item => `
+                <div class="col-md-4">
+                    <div class="p-2 px-3 rounded-3 border bg-white d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold small">${item.name}</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">
+                                ${item.category__name} · ${item.brand__name}
+                            </div>
+                        </div>
+                        <span class="badge bg-light text-dark border">${item.activity_score} действ.</span>
+                    </div>
+                </div>
+            `).join("");
+        } catch (err) {
+            summaryBox.innerHTML = `<div class="col-12 text-danger small">Не удалось загрузить аналитику: ${err.message}</div>`;
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Обновить асинхронно";
+        }
+    }
+
+    // 2. Асинхронная запись оценки товара в БД (POST /api/interactions/)
+    document.querySelectorAll(".async-rating-form").forEach(form => {
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault(); // Отменяем синхронную перезагрузку страницы
+
+            const statusEl = form.querySelector(".rating-status");
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const csrfToken = form.querySelector('input[name="csrfmiddlewaretoken"]').value;
+            const ratingValue = parseInt(form.querySelector('select[name="rating"]').value, 10);
+
+            const payload = {
+                user: form.dataset.username,
+                product: form.dataset.productName,
+                interaction_type: "rating",
+                rating: ratingValue
+            };
+
+            submitBtn.disabled = true;
+            statusEl.textContent = "Отправка...";
+
+            try {
+                const response = await fetch("/api/interactions/", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": csrfToken
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error("Код " + response.status);
+
+                statusEl.innerHTML = `<span class="text-success fw-semibold">Сохранено (${ratingValue}/5)</span>`;
+                // Асинхронно обновляем блок рекомендаций после новой оценки
+                await loadAnalyticsAsync();
+            } catch (err) {
+                statusEl.innerHTML = `<span class="text-danger">Ошибка</span>`;
+                console.error(err);
+            } finally {
+                submitBtn.disabled = false;
+            }
+        });
+    });
+
+    // Автозагрузка аналитики при открытии страницы и по кнопке
+    document.getElementById("refreshAnalyticsBtn").addEventListener("click", loadAnalyticsAsync);
+    document.addEventListener("DOMContentLoaded", loadAnalyticsAsync);
+</script>
 </body>
 </html>
