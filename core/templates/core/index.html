@@ -2,285 +2,524 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>SmartBuy — Веб-приложение и каталог</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartBuy — Каталог и заказы</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-page: #f5f6f8;
+            --surface: #ffffff;
+            --border: #e4e7ec;
+            --text-main: #111827;
+            --text-muted: #6b7280;
+            --accent: #18181b;
+            --accent-hover: #27272a;
+            --brand-blue: #2563eb;
+        }
+
+        body {
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Шапка */
+        .topbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+        }
+        .brand-logo {
+            font-weight: 700;
+            font-size: 1.2rem;
+            letter-spacing: -0.02em;
+            color: var(--text-main);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .brand-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            background: var(--brand-blue);
+            display: inline-block;
+        }
+        .nav-link-subtle {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            font-weight: 500;
+            text-decoration: none;
+            padding: 6px 10px;
+            border-radius: 6px;
+            transition: background 0.15s, color 0.15s;
+        }
+        .nav-link-subtle:hover {
+            background: var(--bg-page);
+            color: var(--text-main);
+        }
+
+        /* Карточки и контейнеры */
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+        .product-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            transition: border-color 0.15s, transform 0.15s;
+        }
+        .product-card:hover {
+            border-color: #cbd5e1;
+            transform: translateY(-2px);
+        }
+        .category-tag {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--brand-blue);
+            background: #eff6ff;
+            padding: 3px 8px;
+            border-radius: 6px;
+            display: inline-block;
+        }
+        .price-tag {
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        .stock-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            display: inline-block;
+            margin-right: 5px;
+        }
+
+        /* Кнопки */
+        .btn-dark-custom {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 500;
+            font-size: 0.875rem;
+            padding: 8px 14px;
+        }
+        .btn-dark-custom:hover {
+            background: var(--accent-hover);
+            color: #fff;
+        }
+        .btn-soft {
+            background: var(--bg-page);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-weight: 500;
+            font-size: 0.875rem;
+        }
+        .btn-soft:hover {
+            background: #e5e7eb;
+            color: var(--text-main);
+        }
+
+        /* Формы и вкладки */
+        .form-control, .form-select {
+            border-color: var(--border);
+            border-radius: 8px;
+            font-size: 0.875rem;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.08);
+        }
+        .nav-tabs {
+            border-bottom: 1px solid var(--border);
+        }
+        .nav-tabs .nav-link {
+            border: none;
+            color: var(--text-muted);
+            font-weight: 600;
+            font-size: 0.9rem;
+            padding: 12px 16px;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-tabs .nav-link.active {
+            color: var(--text-main);
+            background: transparent;
+            border-bottom: 2px solid var(--accent);
+        }
+
+        /* Липкая корзина */
+        .sticky-cart {
+            position: sticky;
+            top: 84px;
+        }
+        .table > :not(caption) > * > * {
+            padding: 12px 16px;
+            border-bottom-color: var(--border);
+            font-size: 0.875rem;
+        }
+        .table thead th {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            font-weight: 600;
+            background: #fafafa;
+        }
+    </style>
 </head>
-<body class="bg-light">
-<nav class="navbar navbar-dark bg-dark mb-4">
-    <div class="container">
-        <span class="navbar-brand mb-0 h1">🛒 SmartBuy</span>
+<body>
+
+<!-- Верхняя панель -->
+<header class="topbar py-2 mb-4">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-4">
+            <a href="/" class="brand-logo">
+                <span class="brand-dot"></span> SmartBuy
+            </a>
+            <nav class="d-none d-md-flex align-items-center gap-1">
+                <a href="/api/" class="nav-link-subtle">REST API</a>
+                <a href="/api/analytics/" class="nav-link-subtle">Аналитика</a>
+                <a href="/admin/" class="nav-link-subtle">Админ-панель</a>
+            </nav>
+        </div>
+
         <div class="d-flex align-items-center gap-2">
-            <a href="/api/" class="btn btn-outline-info btn-sm">REST API</a>
-            <a href="/api/analytics/" class="btn btn-outline-warning btn-sm">Аналитика (Repeatable Read)</a>
-            <a href="/admin/" class="btn btn-outline-light btn-sm">Админ-панель</a>
+            <!-- Переключатель текущего покупателя -->
+            <form method="get" class="d-flex align-items-center gap-2">
+                {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
+                {% if selected_brand %}<input type="hidden" name="brand" value="{{ selected_brand }}">{% endif %}
+                <span class="text-muted small d-none d-sm-inline">Покупатель:</span>
+                <select name="user_id" class="form-select form-select-sm" style="width: 150px;" onchange="this.form.submit()">
+                    {% for u in users|slice:":30" %}
+                        <option value="{{ u.id }}" {% if active_user and u.id == active_user.id %}selected{% endif %}>
+                            {{ u.username }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </form>
+            <button type="button" class="btn btn-dark-custom btn-sm" data-bs-toggle="modal" data-bs-target="#addProductModal">
+                + Добавить товар
+            </button>
         </div>
     </div>
-</nav>
+</header>
 
-<div class="container">
+<main class="container pb-5">
     {% if messages %}
         {% for message in messages %}
-            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+            <div class="alert alert-{{ message.tags|default:'secondary' }} border-0 shadow-sm alert-dismissible fade show py-2 px-3 small" role="alert">
                 {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>
             </div>
         {% endfor %}
     {% endif %}
 
-    <!-- Выбор активного покупателя и фильтры каталога -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <form method="get" class="row g-3 align-items-end">
-                <div class="col-md-4">
-                    <label class="form-label fw-bold">Текущий покупатель</label>
-                    <select name="user_id" class="form-select" onchange="this.form.submit()">
-                        {% for u in users %}
-                            <option value="{{ u.id }}" {% if active_user and u.id == active_user.id %}selected{% endif %}>
-                                {{ u.username }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">Категория</label>
-                    <select name="category" class="form-select">
-                        <option value="">Все категории</option>
-                        {% for cat in categories %}
-                            <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>
-                                {{ cat.name }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">Бренд</label>
-                    <select name="brand" class="form-select">
-                        <option value="">Все бренды</option>
-                        {% for b in brands %}
-                            <option value="{{ b.id }}" {% if selected_brand == b.id|stringformat:"s" %}selected{% endif %}>
-                                {{ b.name }} ({{ b.country }})
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-md-2 d-flex gap-2">
-                    <button type="submit" class="btn btn-dark w-100">Найти</button>
-                    <a href="/" class="btn btn-outline-secondary">Сброс</a>
-                </div>
-            </form>
-        </div>
-    </div>
+    <!-- Фильтры каталога -->
+    <section class="panel p-3 mb-4">
+        <form method="get" class="row g-2 align-items-center">
+            {% if active_user %}<input type="hidden" name="user_id" value="{{ active_user.id }}">{% endif %}
+            <div class="col-md-4">
+                <select name="category" class="form-select">
+                    <option value="">Все категории</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>
+                            {{ cat.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <select name="brand" class="form-select">
+                    <option value="">Все бренды</option>
+                    {% for b in brands %}
+                        <option value="{{ b.id }}" {% if selected_brand == b.id|stringformat:"s" %}selected{% endif %}>
+                            {{ b.name }} ({{ b.country }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-dark-custom flex-grow-1">Применить фильтр</button>
+                <a href="/{% if active_user %}?user_id={{ active_user.id }}{% endif %}" class="btn btn-soft">Сбросить</a>
+            </div>
+        </form>
+    </section>
 
-    <div class="row mb-4">
-        <!-- Корзина текущего покупателя -->
-        <div class="col-md-7">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-success text-white fw-bold">
-                    🧺 Корзина покупателя {% if active_user %}({{ active_user.username }}){% endif %}
-                </div>
-                <div class="card-body">
-                    {% if cart_items %}
-                        <table class="table table-sm align-middle">
-                            <thead>
-                                <tr>
-                                    <th>Товар</th>
-                                    <th>Категория</th>
-                                    <th>Кол-во</th>
-                                    <th>Цена</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for item in cart_items %}
-                                <tr>
-                                    <td>{{ item.product.name }}</td>
-                                    <td>{{ item.product.category.name }}</td>
-                                    <td>{{ item.quantity }} шт.</td>
-                                    <td>{{ item.product.price }} ₽</td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                        <form method="post" class="row g-2 mt-2">
-                            {% csrf_token %}
-                            <input type="hidden" name="action" value="checkout_cart">
-                            {% if active_user %}<input type="hidden" name="user_id" value="{{ active_user.id }}">{% endif %}
-                            <div class="col-md-8">
-                                <input type="text" name="delivery_address" class="form-control" placeholder="Адрес доставки (например, г. Нижний Новгород, ул. Ленина, 10)" required>
+    <!-- Основная сетка: Каталог (слева) + Корзина (справа) -->
+    <div class="row g-4 mb-5">
+        <div class="col-lg-8">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Каталог товаров</h5>
+                <span class="text-muted small">Найдено: {{ products|length }}</span>
+            </div>
+
+            <div class="row g-3">
+                {% for p in products %}
+                <div class="col-md-6">
+                    <div class="product-card">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <span class="category-tag">{{ p.category.name }}</span>
+                            <span class="text-muted small">{{ p.brand.name }} · {{ p.brand.country }}</span>
+                        </div>
+
+                        <h6 class="fw-bold mb-1">{{ p.name }}</h6>
+                        <div class="text-muted small mb-3">
+                            <span class="stock-dot"></span>В наличии: {{ p.stock }} шт.
+                        </div>
+
+                        <div class="mt-auto pt-2 border-top d-flex align-items-center justify-content-between">
+                            <div class="price-tag">{{ p.price }} ₽</div>
+
+                            <div class="d-flex align-items-center gap-1">
+                                <!-- В корзину -->
+                                <form method="post" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="user_action">
+                                    {% if active_user %}<input type="hidden" name="user_id" value="{{ active_user.id }}">{% endif %}
+                                    <input type="hidden" name="product_id" value="{{ p.id }}">
+                                    <input type="hidden" name="interaction_type" value="cart">
+                                    <button type="submit" class="btn btn-dark-custom btn-sm">В корзину</button>
+                                </form>
+
+                                <!-- В избранное -->
+                                <form method="post" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="user_action">
+                                    {% if active_user %}<input type="hidden" name="user_id" value="{{ active_user.id }}">{% endif %}
+                                    <input type="hidden" name="product_id" value="{{ p.id }}">
+                                    <input type="hidden" name="interaction_type" value="favorite">
+                                    <button type="submit" class="btn btn-soft btn-sm" title="В избранное">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                                        </svg>
+                                    </button>
+                                </form>
                             </div>
-                            <div class="col-md-4">
-                                <button type="submit" class="btn btn-success w-100">Оформить заказ</button>
+                        </div>
+
+                        <!-- Оценка товара -->
+                        <form method="post" class="d-flex align-items-center justify-content-between gap-2 mt-2 pt-2 border-top">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="user_action">
+                            {% if active_user %}<input type="hidden" name="user_id" value="{{ active_user.id }}">{% endif %}
+                            <input type="hidden" name="product_id" value="{{ p.id }}">
+                            <input type="hidden" name="interaction_type" value="rating">
+                            <span class="text-muted small">Оценка:</span>
+                            <div class="d-flex gap-1">
+                                <select name="rating" class="form-select form-select-sm" style="width: 68px;">
+                                    <option value="5">5 / 5</option>
+                                    <option value="4">4 / 5</option>
+                                    <option value="3">3 / 5</option>
+                                    <option value="2">2 / 5</option>
+                                    <option value="1">1 / 5</option>
+                                </select>
+                                <button type="submit" class="btn btn-soft btn-sm">Оценить</button>
                             </div>
                         </form>
-                    {% else %}
-                        <p class="text-muted mb-0">Корзина пока пуста. Нажмите «В корзину» у любого товара ниже.</p>
-                    {% endif %}
+                    </div>
                 </div>
+                {% empty %}
+                <div class="col-12">
+                    <div class="panel p-4 text-center text-muted">По выбранным фильтрам товаров не найдено.</div>
+                </div>
+                {% endfor %}
             </div>
         </div>
 
-        <!-- Быстрое добавление товара в каталог -->
-        <div class="col-md-5">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-primary text-white fw-bold">➕ Добавить товар в каталог</div>
-                <div class="card-body">
+        <!-- Правая колонка: Корзина -->
+        <div class="col-lg-4">
+            <div class="panel p-4 sticky-cart">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0">Корзина</h6>
+                    <span class="text-muted small">{% if active_user %}{{ active_user.username }}{% endif %}</span>
+                </div>
+
+                {% if cart_items %}
+                    <div class="d-flex flex-column gap-2 mb-3">
+                        {% for item in cart_items %}
+                        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                            <div>
+                                <div class="fw-semibold small">{{ item.product.name }}</div>
+                                <div class="text-muted" style="font-size: 0.75rem;">{{ item.quantity }} шт. × {{ item.product.price }} ₽</div>
+                            </div>
+                            <span class="badge bg-light text-dark border">{{ item.product.category.name }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+
                     <form method="post">
                         {% csrf_token %}
-                        <input type="hidden" name="action" value="create_product">
+                        <input type="hidden" name="action" value="checkout_cart">
                         {% if active_user %}<input type="hidden" name="user_id" value="{{ active_user.id }}">{% endif %}
-                        <div class="mb-2">
-                            <input type="text" name="name" class="form-control" placeholder="Название товара" required>
+                        <div class="mb-3">
+                            <label class="form-label small text-muted mb-1">Адрес доставки</label>
+                            <input type="text" name="delivery_address" class="form-control" placeholder="Город, улица, дом" required>
                         </div>
-                        <div class="row g-2 mb-2">
-                            <div class="col">
-                                <select name="category_id" class="form-select" required>
-                                    {% for cat in categories %}
-                                        <option value="{{ cat.id }}">{{ cat.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col">
-                                <select name="brand_id" class="form-select" required>
-                                    {% for b in brands %}
-                                        <option value="{{ b.id }}">{{ b.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                        </div>
-                        <div class="row g-2 mb-3">
-                            <div class="col">
-                                <input type="number" step="0.01" name="price" class="form-control" placeholder="Цена, ₽" required>
-                            </div>
-                            <div class="col">
-                                <input type="number" name="stock" value="15" class="form-control" placeholder="Остаток" required>
-                            </div>
-                        </div>
-                        <button type="submit" class="btn btn-primary w-100">Сохранить товар</button>
+                        <button type="submit" class="btn btn-dark-custom w-100">Оформить заказ</button>
                     </form>
-                </div>
+                {% else %}
+                    <div class="text-center py-4 text-muted small">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="mb-2 opacity-50">
+                            <circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle>
+                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                        </svg>
+                        <div>Корзина пока пуста.<br>Добавьте товары из каталога.</div>
+                    </div>
+                {% endif %}
             </div>
         </div>
     </div>
 
-    <!-- Каталог товаров с действиями пользователя -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-header fw-bold">Каталог товаров</div>
-        <div class="card-body p-0">
-            <table class="table table-striped align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th>Товар</th>
-                        <th>Категория</th>
-                        <th>Бренд</th>
-                        <th>Цена</th>
-                        <th>Остаток</th>
-                        <th>Действия покупателя</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for p in products %}
-                    <tr>
-                        <td><strong>{{ p.name }}</strong></td>
-                        <td><span class="badge bg-secondary">{{ p.category.name }}</span></td>
-                        <td>{{ p.brand.name }} ({{ p.brand.country }})</td>
-                        <td>{{ p.price }} ₽</td>
-                        <td>{{ p.stock }} шт.</td>
-                        <td>
-                            <form method="post" class="d-inline">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="user_action">
-                                {% if active_user %}<input type="hidden" name="user_id" value="{{ active_user.id }}">{% endif %}
-                                <input type="hidden" name="product_id" value="{{ p.id }}">
-                                <input type="hidden" name="interaction_type" value="cart">
-                                <button type="submit" class="btn btn-sm btn-outline-success">В корзину</button>
-                            </form>
-                            <form method="post" class="d-inline">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="user_action">
-                                {% if active_user %}<input type="hidden" name="user_id" value="{{ active_user.id }}">{% endif %}
-                                <input type="hidden" name="product_id" value="{{ p.id }}">
-                                <input type="hidden" name="interaction_type" value="favorite">
-                                <button type="submit" class="btn btn-sm btn-outline-danger">♥</button>
-                            </form>
-                            <form method="post" class="d-inline-flex align-items-center gap-1">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="user_action">
-                                {% if active_user %}<input type="hidden" name="user_id" value="{{ active_user.id }}">{% endif %}
-                                <input type="hidden" name="product_id" value="{{ p.id }}">
-                                <input type="hidden" name="interaction_type" value="rating">
-                                <select name="rating" class="form-select form-select-sm" style="width: 72px;">
-                                    <option value="5">5 ★</option>
-                                    <option value="4">4 ★</option>
-                                    <option value="3">3 ★</option>
-                                    <option value="2">2 ★</option>
-                                    <option value="1">1 ★</option>
-                                </select>
-                                <button type="submit" class="btn btn-sm btn-outline-warning">Оценить</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="6" class="text-center text-muted py-3">Товаров пока нет.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <!-- Вкладки: Заказы и История взаимодействий -->
+    <section class="panel overflow-hidden">
+        <ul class="nav nav-tabs px-3 pt-2" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-orders" type="button">
+                    Последние заказы
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-interactions" type="button">
+                    История активности
+                </button>
+            </li>
+        </ul>
 
-    <div class="row mb-5">
-        <!-- Заказы -->
-        <div class="col-md-7">
-            <div class="card shadow-sm">
-                <div class="card-header fw-bold">Оформленные заказы (orders)</div>
-                <div class="card-body p-0">
-                    <table class="table table-hover mb-0">
+        <div class="tab-content">
+            <!-- Заказы -->
+            <div class="tab-pane fade show active" id="tab-orders">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>№</th>
+                                <th>Заказ</th>
                                 <th>Покупатель</th>
                                 <th>Статус</th>
                                 <th>Оплата</th>
                                 <th>Сумма</th>
-                                <th>Адрес</th>
+                                <th>Адрес доставки</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for o in orders %}
+                            {% for o in orders|slice:":25" %}
                             <tr>
-                                <td>#{{ o.id }}</td>
+                                <td class="fw-semibold">#{{ o.id }}</td>
                                 <td>{{ o.user.username }}</td>
-                                <td><span class="badge bg-info text-dark">{{ o.status.name }}</span></td>
-                                <td><span class="badge bg-success">{{ o.payment_status.name }}</span></td>
-                                <td>{{ o.total_price }} ₽</td>
-                                <td>{{ o.delivery_address }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ o.status.name }}</span></td>
+                                <td><span class="badge bg-light text-dark border">{{ o.payment_status.name }}</span></td>
+                                <td class="fw-semibold">{{ o.total_price }} ₽</td>
+                                <td class="text-muted">{{ o.delivery_address }}</td>
                             </tr>
                             {% empty %}
-                            <tr><td colspan="6" class="text-center text-muted">Заказов пока нет.</td></tr>
+                            <tr><td colspan="6" class="text-center text-muted py-4">Заказов пока нет.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Взаимодействия -->
+            <div class="tab-pane fade" id="tab-interactions">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Покупатель</th>
+                                <th>Действие</th>
+                                <th>Товар</th>
+                                <th>Оценка</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for act in interactions %}
+                            <tr>
+                                <td class="fw-semibold">{{ act.user.username }}</td>
+                                <td>{{ act.get_interaction_type_display }}</td>
+                                <td>{{ act.product.name }}</td>
+                                <td>{% if act.rating %}{{ act.rating }} / 5{% else %}—{% endif %}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">Действий пока нет.</td></tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
             </div>
         </div>
+    </section>
+</main>
 
-        <!-- Последние взаимодействия -->
-        <div class="col-md-5">
-            <div class="card shadow-sm">
-                <div class="card-header fw-bold">Активность пользователей (user_interactions)</div>
-                <ul class="list-group list-group-flush">
-                    {% for act in interactions %}
-                        <li class="list-group-item small">
-                            <strong>{{ act.user.username }}</strong> — {{ act.get_interaction_type_display }}:
-                            <strong>{{ act.product.name }}</strong>
-                            {% if act.rating %}<span class="badge bg-warning text-dark">{{ act.rating }} ★</span>{% endif %}
-                        </li>
-                    {% empty %}
-                        <li class="list-group-item text-muted">Действий пока нет.</li>
-                    {% endfor %}
-                </ul>
+<!-- Модальное окно добавления товара -->
+<div class="modal fade" id="addProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius: 12px;">
+            <div class="modal-header border-bottom">
+                <h6 class="modal-title fw-bold">Новый товар в каталоге</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_product">
+                {% if active_user %}<input type="hidden" name="user_id" value="{{ active_user.id }}">{% endif %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small text-muted">Наименование</label>
+                        <input type="text" name="name" class="form-control" placeholder="Например, Sony WH-1000XM5" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small text-muted">Категория</label>
+                            <select name="category_id" class="form-select" required>
+                                {% for cat in categories %}
+                                    <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small text-muted">Бренд</label>
+                            <select name="brand_id" class="form-select" required>
+                                {% for b in brands %}
+                                    <option value="{{ b.id }}">{{ b.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small text-muted">Цена (₽)</label>
+                            <input type="number" step="0.01" name="price" class="form-control" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small text-muted">Остаток на складе</label>
+                            <input type="number" name="stock" value="15" class="form-control" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-soft" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-dark-custom">Сохранить товар</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
