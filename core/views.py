@@ -1,19 +1,20 @@
-from django.shortcuts import render, redirect
+from decimal import Decimal
+
+from django.shortcuts import render, redirect, get_object_or_404
 from django.db import transaction, connection
 from django.db.models import Count, Avg, Sum
 from django.contrib.auth.models import User
+from django.contrib import messages
+
 from rest_framework import viewsets
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib import messages
-from decimal import Decimal
-from .models import Cart, CartItem
 
 from .models import (
     Category, Brand, Product, OrderStatus, PaymentStatus,
-    Order, UserInteraction
+    Order, OrderItem, UserInteraction, Cart, CartItem
 )
+
 from .serializers import (
     CategorySerializer, BrandSerializer, ProductSerializer,
     OrderSerializer, UserInteractionSerializer
@@ -36,23 +37,15 @@ class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.select_related("category", "brand").all()
     serializer_class = ProductSerializer
 
-
-class OrderViewSet(viewsets.ModelViewSet):
-    queryset = Order.objects.select_related("user", "status", "payment_status").all().order_by("-created_at")
-    serializer_class = OrderSerializer
-
-    @transaction.atomic
-    def perform_create(self, serializer):
-        # Демонстрация Read Committed + построчная блокировка (row-level locking)
-        serializer.save()
-
-
 class UserInteractionViewSet(viewsets.ModelViewSet):
     queryset = UserInteraction.objects.select_related("user", "product").all().order_by("-created_at")
     serializer_class = UserInteractionSerializer
 
 class OrderViewSet(viewsets.ModelViewSet):
-    queryset = Order.objects.select_related("user", "status", "payment_status").all().order_by("-created_at")
+    queryset = Order.objects.select_related(
+        "user", "status", "payment_status"
+    ).all().order_by("-created_at")
+
     serializer_class = OrderSerializer
 
     @transaction.atomic
@@ -61,9 +54,14 @@ class OrderViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_update(self, serializer):
-        # Явная построчная блокировка (row-level locking) строки заказа в PostgreSQL
-        Order.objects.select_for_update().get(pk=serializer.instance.pk)
+        # Построчная блокировка заказа
+        locked_order = Order.objects.select_for_update().get(
+            pk=serializer.instance.pk
+        )
+
+        serializer.instance = locked_order
         serializer.save()
+
 
 # --- 2. REST API Аналитики и Рекомендаций с уровнем изоляции REPEATABLE READ ---
 
@@ -131,67 +129,202 @@ def dashboard_view(request):
             messages.success(request, "Товар успешно добавлен в каталог.")
             return redirect(f"/?user_id={active_user.id}" if active_user else "dashboard")
 
+
         elif action == "user_action" and active_user:
-            product = get_object_or_404(Product, id=request.POST.get("product_id"))
+            product = get_object_or_404(
+                Product, id=request.POST.get("product_id")
+            )
+
             interaction_type = request.POST.get("interaction_type")
             rating_val = request.POST.get("rating")
+            rating = None
+
+            # Проверка типа взаимодействия
+            if interaction_type not in dict(
+                UserInteraction.INTERACTION_TYPES
+            ):
+                messages.error(request, "Недопустимый тип действия.")
+                return redirect(f"/?user_id={active_user.id}")
+
+            # Проверка корректности оценки
+            if interaction_type == "rating":
+                try:
+                    rating = int(rating_val)
+
+                    if not 1 <= rating <= 5:
+                        raise ValueError
+
+                except (ValueError, TypeError):
+                    messages.error(
+                        request, "Оценка должна быть от 1 до 5."
+                    )
+                    return redirect(f"/?user_id={active_user.id}")
 
             with transaction.atomic():
-                # Фиксируем действие в таблице user_interactions
+
+                if interaction_type == "cart" and cart:
+
+                    Cart.objects.select_for_update().get(pk=cart.pk)
+
+                    locked_product = (
+                        Product.objects.select_for_update()
+                        .get(pk=product.pk)
+                    )
+
+                    item = CartItem.objects.filter(
+                        cart=cart,
+                        product=locked_product
+                    ).first()
+
+                    current_quantity = item.quantity if item else 0
+
+                    if current_quantity >= locked_product.stock:
+                        messages.warning(
+                            request,
+                            "Недостаточно товара на складе."
+                        )
+                        return redirect(f"/?user_id={active_user.id}")
+
+                    if item:
+                        item.quantity += 1
+                        item.save(update_fields=["quantity"])
+                    else:
+                        CartItem.objects.create(
+                            cart=cart,
+                            product=locked_product,
+                            quantity=1
+                        )
+
                 UserInteraction.objects.create(
                     user=active_user,
                     product=product,
                     interaction_type=interaction_type,
-                    rating=int(rating_val) if interaction_type == "rating" and rating_val else None,
+                    rating=rating
                 )
 
-                # Если нажата кнопка «В корзину» — добавляем или увеличиваем позицию в корзине
-                if interaction_type == "cart" and cart:
-                    item, created = CartItem.objects.get_or_create(
-                        cart=cart, product=product, defaults={"quantity": 1}
-                    )
-                    if not created:
-                        item.quantity += 1
-                        item.save()
+            action_name = dict(
+                UserInteraction.INTERACTION_TYPES
+            ).get(interaction_type)
 
-            messages.success(request, f"Действие «{dict(UserInteraction.INTERACTION_TYPES).get(interaction_type)}» сохранено для {product.name}.")
+            messages.success(
+                request,
+                f"Действие «{action_name}» сохранено для {product.name}."
+            )
+
             return redirect(f"/?user_id={active_user.id}")
 
+
         elif action == "checkout_cart" and active_user and cart:
-            cart_items = list(cart.items.select_related("product").all())
-            if not cart_items:
-                messages.warning(request, "Корзина пуста — сначала добавьте товары.")
-                return redirect(f"/?user_id={active_user.id}")
 
-            default_order_status = OrderStatus.objects.first()
-            default_payment_status = PaymentStatus.objects.first()
+            default_order_status = OrderStatus.objects.filter(
+                name="Формируется"
+            ).first()
+
+            default_payment_status = PaymentStatus.objects.filter(
+                name="Не оплачен"
+            ).first()
+
             if not default_order_status or not default_payment_status:
-                messages.error(request, "Сначала заполните словари статусов (выполните python manage.py seed_data).")
+                messages.error(
+                    request,
+                    "Необходимо заполнить справочники статусов."
+                )
                 return redirect(f"/?user_id={active_user.id}")
 
-            delivery_address = request.POST.get("delivery_address") or f"Адрес покупателя {active_user.username}"
+            delivery_address = (
+                request.POST.get("delivery_address") or ""
+            ).strip()
+
+            if not delivery_address:
+                delivery_address = f"Адрес покупателя {active_user.username}"
 
             with transaction.atomic():
-                total_sum = Decimal("0.00")
-                for c_item in cart_items:
-                    # Построчная блокировка строки товара при списании остатка
-                    locked_product = Product.objects.select_for_update().get(id=c_item.product.id)
-                    qty = min(c_item.quantity, max(locked_product.stock, 1))
-                    if locked_product.stock >= qty:
-                        locked_product.stock -= qty
-                        locked_product.save()
-                    total_sum += locked_product.price * qty
 
-                Order.objects.create(
+                # Блокируем корзину покупателя
+                Cart.objects.select_for_update().get(pk=cart.pk)
+
+                cart_items = list(
+                    cart.items.all().order_by("product_id")
+                )
+
+                if not cart_items:
+                    messages.warning(request, "Корзина пуста.")
+                    return redirect(f"/?user_id={active_user.id}")
+
+                # Суммируем количество каждого товара
+                quantities = {}
+
+                for item in cart_items:
+                    quantities[item.product_id] = (
+                        quantities.get(item.product_id, 0)
+                        + item.quantity
+                    )
+
+                # Построчная блокировка товаров
+                locked_products = {
+                    product.pk: product
+                    for product in Product.objects.select_for_update()
+                    .filter(pk__in=quantities)
+                    .order_by("pk")
+                }
+
+                total_sum = Decimal("0.00")
+
+                # Проверяем наличие всех товаров
+                for product_id, quantity in quantities.items():
+
+                    product = locked_products.get(product_id)
+
+                    if product is None or quantity <= 0:
+                        messages.error(
+                            request,
+                            "Обнаружена некорректная позиция корзины."
+                        )
+                        return redirect(f"/?user_id={active_user.id}")
+
+                    if product.stock < quantity:
+                        messages.error(
+                            request,
+                            f"Недостаточно товара «{product.name}». "
+                            f"Доступно: {product.stock} шт."
+                        )
+                        return redirect(f"/?user_id={active_user.id}")
+
+                    total_sum += product.price * quantity
+
+                # Создаём заказ
+                order = Order.objects.create(
                     user=active_user,
                     status=default_order_status,
                     payment_status=default_payment_status,
                     total_price=total_sum,
-                    delivery_address=delivery_address,
+                    delivery_address=delivery_address
                 )
+
+                # Создаём позиции заказа и списываем остатки
+                for product_id, quantity in quantities.items():
+
+                    product = locked_products[product_id]
+
+                    OrderItem.objects.create(
+                        order=order,
+                        product=product,
+                        quantity=quantity,
+                        price_at_purchase=product.price
+                    )
+
+                    product.stock -= quantity
+                    product.save(update_fields=["stock"])
+
+                # Очищаем корзину после успешного оформления
                 cart.items.all().delete()
 
-            messages.success(request, f"Заказ оформлен на сумму {total_sum} ₽! Корзина очищена.")
+            messages.success(
+                request,
+                f"Заказ №{order.id} успешно оформлен "
+                f"на сумму {total_sum} ₽!"
+            )
+
             return redirect(f"/?user_id={active_user.id}")
 
     # Фильтрация каталога по категории и бренду
