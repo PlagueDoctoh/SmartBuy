@@ -14,3 +14,7 @@ __pycache__/
 # Локальные базы и переменные окружения
 *.sqlite3
 .env
+.env.*
+!.env.example
+staticfiles/
+*.before-local-assets

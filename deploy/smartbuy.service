@@ -1,0 +1,15 @@
+[Unit]
+Description=SmartBuy Django application
+After=network.target postgresql.service
+
+[Service]
+User=smartbuy
+Group=smartbuy
+WorkingDirectory=/srv/smartbuy/app
+EnvironmentFile=/etc/smartbuy/smartbuy.env
+ExecStart=/srv/smartbuy/venv/bin/gunicorn --workers 1 --bind 127.0.0.1:8000 --error-logfile - smartbuy.wsgi:application
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
